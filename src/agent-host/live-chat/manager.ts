@@ -164,6 +164,7 @@ function buildInitialItems(
 export class LiveChatManager {
   private active: ActiveLiveCall | null = null
   private pendingFailover: PendingFailoverState | null = null
+  private startEpoch = 0
   private readonly createId: () => string
 
   constructor(
@@ -244,15 +245,27 @@ export class LiveChatManager {
       throw new HostError('not_found', `Session "${params.sessionId}" not found.`)
     }
 
+    const epoch = ++this.startEpoch
+
     // Enforce single active global live call so microphone and audio never conflict.
+    // Replacing a call on the same session suppresses liveChat.closed so the renderer's
+    // in-flight connecting transport is never torn down by the outgoing call's close event.
     if (this.active) {
-      await this.stopActive('replaced')
+      await this.stopActive('replaced', this.active.sessionId !== params.sessionId)
     }
     this.pendingFailover = null
+    if (epoch !== this.startEpoch) {
+      throw new HostError('conflict', 'Live chat start was cancelled.')
+    }
 
     const voice = params.voice?.trim() || settings.liveChatVoice.trim() || undefined
     const systemPrompt = buildLiveChatSystemPrompt(context, false)
     const initialItems = buildInitialItems(context.recentMessages, params.initialTopic)
+
+    this.deps.log('info', 'Starting live chat session', {
+      sessionId: params.sessionId,
+      agentId: context.agentId,
+    })
 
     const acquired = await this.pool.acquireAndStart({
       disabledAgents: settings.liveChatDisabledAgents,
@@ -265,6 +278,11 @@ export class LiveChatManager {
       offerSdp: params.offerSdp,
     })
 
+    if (epoch !== this.startEpoch) {
+      await acquired.session.stop().catch(() => {})
+      throw new HostError('conflict', 'Live chat start was cancelled.')
+    }
+
     return this.installActiveCall(
       params.sessionId,
       acquired.session,
@@ -276,6 +294,7 @@ export class LiveChatManager {
   }
 
   async stop(params: { sessionId: string }): Promise<{ stopped: boolean }> {
+    this.startEpoch += 1
     if (this.pendingFailover?.sessionId === params.sessionId) {
       this.pendingFailover = null
     }
@@ -297,6 +316,7 @@ export class LiveChatManager {
       throw new HostError('not_found', `Session "${params.sessionId}" not found.`)
     }
 
+    const epoch = ++this.startEpoch
     const exclude = new Set<AgentId>(params.excludeAccountIds ?? [])
     let carriedTranscripts: LiveChatSessionMessage[] = []
     let carriedVoice: string | undefined
@@ -311,6 +331,9 @@ export class LiveChatManager {
       await this.stopActive('account_switch', false)
     } else if (this.active) {
       await this.stopActive('replaced')
+    }
+    if (epoch !== this.startEpoch) {
+      throw new HostError('conflict', 'Live chat account switch was cancelled.')
     }
 
     if (this.pendingFailover && this.pendingFailover.sessionId === params.sessionId) {
@@ -348,6 +371,11 @@ export class LiveChatManager {
       initialItems,
       offerSdp: params.offerSdp,
     })
+
+    if (epoch !== this.startEpoch) {
+      await acquired.session.stop().catch(() => {})
+      throw new HostError('conflict', 'Live chat account switch was cancelled.')
+    }
 
     const switchedFrom: LiveChatSwitchNotice | null =
       acquired.switchedFrom ??
@@ -472,6 +500,7 @@ export class LiveChatManager {
 
   /** Stops the active live call if its bound Kettu session is removed or ended. */
   notifySessionRemoved(sessionId: string): void {
+    this.startEpoch += 1
     if (this.pendingFailover?.sessionId === sessionId) {
       this.pendingFailover = null
     }
@@ -508,6 +537,7 @@ export class LiveChatManager {
 
   /** Shuts down any active live chat call cleanly during host shutdown. */
   dispose(): void {
+    this.startEpoch += 1
     this.pendingFailover = null
     if (this.active) {
       void this.stopActive('host_shutdown')
@@ -540,6 +570,12 @@ export class LiveChatManager {
       this.handleProviderEvent(active, event)
     })
     this.active = active
+
+    this.deps.log('info', 'Live chat session active', {
+      sessionId: active.sessionId,
+      liveId: active.liveId,
+      accountId: active.accountId,
+    })
 
     this.deps.emit({
       type: 'liveChat.state',

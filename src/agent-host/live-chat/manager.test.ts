@@ -382,4 +382,102 @@ describe('LiveChatManager', () => {
       expect.objectContaining({ code: 'invalid_params' }),
     )
   })
+
+  it('suppresses liveChat.closed when replacing a live call on the same session', async () => {
+    const { provider, sessions } = createFakeProvider([makeAccount('codex', 'Codex Main')])
+    const registry = new LiveChatProviderRegistry()
+    registry.register(provider)
+    const pool = new LiveChatAccountPool(registry)
+    const events: LiveChatHostEvent[] = []
+    const manager = new LiveChatManager(registry, pool, {
+      getSettings: () => ({
+        liveChat: true,
+        liveChatDisabledAgents: [],
+        liveChatVoice: '',
+        agentOrder: ['codex'],
+      }),
+      getSessionContext: () => ({
+        sessionId: 'sess-1',
+        title: 'Demo',
+        cwd: '/repo',
+        agentId: 'claude-code',
+        agentName: 'Claude Code',
+        recentMessages: [],
+      }),
+      dispatchToSession: async () => ({ dispatched: true }),
+      emit: (event) => events.push(event),
+      log: () => {},
+    })
+
+    await manager.start({ sessionId: 'sess-1', offerSdp: 'v=0\r\nfirst\r\n' })
+    events.length = 0
+
+    await manager.start({ sessionId: 'sess-1', offerSdp: 'v=0\r\nsecond\r\n' })
+
+    expect(sessions[0]?.stopped).toBe(true)
+    expect(events.some((event) => event.type === 'liveChat.closed')).toBe(false)
+    expect(manager.isActiveFor('sess-1')).toBe(true)
+  })
+
+  it('cancels an in-flight start when stop arrives before provider handshake completes', async () => {
+    const registry = new LiveChatProviderRegistry()
+    let releaseStart!: () => void
+    let stopped = false
+    const provider: LiveChatProvider = {
+      id: 'codex-chatgpt',
+      harness: 'codex',
+      transport: 'webrtc',
+      listAccounts: () => [makeAccount('codex', 'Codex Main')],
+      listVoices: async () => ({ voices: [], selected: null }),
+      startSession: async (options) => {
+        await new Promise<void>((resolve) => {
+          releaseStart = resolve
+        })
+        return {
+          liveId: 'live-cancelled',
+          providerId: 'codex-chatgpt',
+          accountId: options.accountId,
+          transport: 'webrtc',
+          answerSdp: 'v=0\r\nanswer\r\n',
+          async sendText() {},
+          async speak() {},
+          async sendAudio() {},
+          async stop() {
+            stopped = true
+          },
+          onEvent: () => () => {},
+        }
+      },
+    }
+    registry.register(provider)
+    const pool = new LiveChatAccountPool(registry)
+    const manager = new LiveChatManager(registry, pool, {
+      getSettings: () => ({
+        liveChat: true,
+        liveChatDisabledAgents: [],
+        liveChatVoice: '',
+        agentOrder: ['codex'],
+      }),
+      getSessionContext: () => ({
+        sessionId: 'sess-1',
+        title: 'Demo',
+        cwd: '/repo',
+        agentId: 'claude-code',
+        agentName: 'Claude Code',
+        recentMessages: [],
+      }),
+      dispatchToSession: async () => ({ dispatched: true }),
+      emit: () => {},
+      log: () => {},
+    })
+
+    const startPromise = manager.start({ sessionId: 'sess-1', offerSdp: 'v=0\r\noffer\r\n' })
+    await Promise.resolve()
+    await manager.stop({ sessionId: 'sess-1' })
+    releaseStart()
+
+    await expect(startPromise).rejects.toMatchObject({ code: 'conflict' })
+    expect(stopped).toBe(true)
+    expect(manager.isActiveFor('sess-1')).toBe(false)
+  })
 })

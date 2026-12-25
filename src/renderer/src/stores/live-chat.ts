@@ -193,7 +193,9 @@ export const useLiveChatStore = create<LiveChatStoreState>((set, get) => ({
           return
         }
         void disposeActiveTransport()
+        void host('liveChat.stop', { sessionId }).catch(() => undefined)
         set({
+          liveId: null,
           state: 'error',
           errorKind: 'runtime',
           error: reason,
@@ -203,6 +205,7 @@ export const useLiveChatStore = create<LiveChatStoreState>((set, get) => ({
       },
     })
     activeTransport = transport
+    let backendStarted = false
 
     try {
       const offerSdp = await transport.prepareWebRtcOffer(false)
@@ -218,6 +221,7 @@ export const useLiveChatStore = create<LiveChatStoreState>((set, get) => ({
         ...(initialTopic ? { initialTopic } : {}),
         ...(preferredVoice ? { voice: preferredVoice } : {}),
       })
+      backendStarted = true
       if (token !== runToken) {
         await disposeActiveTransport()
         void host('liveChat.stop', { sessionId }).catch(() => undefined)
@@ -248,6 +252,9 @@ export const useLiveChatStore = create<LiveChatStoreState>((set, get) => ({
       void get().refreshPoolStatus(sessionHost(sessionId))
     } catch (err) {
       await disposeActiveTransport()
+      if (backendStarted) {
+        void host('liveChat.stop', { sessionId }).catch(() => undefined)
+      }
       if (token !== runToken) return
       if (err instanceof LiveChatAudioError && err.code === 'mic-denied') {
         set({
@@ -368,7 +375,8 @@ export const useLiveChatStore = create<LiveChatStoreState>((set, get) => ({
           ? [accountId]
           : undefined
 
-    set({ state: 'switching', error: null, errorKind: null })
+    set({ liveId: null, state: 'switching', error: null, errorKind: null })
+    let backendSwitched = false
 
     try {
       if (!activeTransport) {
@@ -390,12 +398,19 @@ export const useLiveChatStore = create<LiveChatStoreState>((set, get) => ({
         ...(excludes ? { excludeAccountIds: excludes } : {}),
         ...(reason ? { reason } : {}),
       })
-      if (token !== runToken) return
+      backendSwitched = true
+      if (token !== runToken) {
+        void host('liveChat.stop', { sessionId }).catch(() => undefined)
+        return
+      }
 
       if (result.transport === 'webrtc' && result.answerSdp) {
         await activeTransport.applyWebRtcAnswer(result.answerSdp)
       }
-      if (token !== runToken) return
+      if (token !== runToken) {
+        void host('liveChat.stop', { sessionId }).catch(() => undefined)
+        return
+      }
 
       set({
         liveId: result.liveId,
@@ -412,6 +427,9 @@ export const useLiveChatStore = create<LiveChatStoreState>((set, get) => ({
       void get().refreshPoolStatus(sessionHost(sessionId))
     } catch (err) {
       await disposeActiveTransport()
+      if (backendSwitched) {
+        void host('liveChat.stop', { sessionId }).catch(() => undefined)
+      }
       if (token !== runToken) return
       set({
         state: 'error',
@@ -429,7 +447,10 @@ export const useLiveChatStore = create<LiveChatStoreState>((set, get) => ({
     const cur = get()
     if (cur.sessionId !== event.sessionId) return
     if (cur.state === 'idle') return
-    if (cur.liveId && event.liveId !== cur.liveId && event.type !== 'liveChat.state') return
+    // While negotiating a new WebRTC peer connection (`liveId === null`), ignore stale host
+    // events (especially `liveChat.closed` from an outgoing replaced call) so they never tear
+    // down the in-flight peer connection before `applyWebRtcAnswer` runs.
+    if (!cur.liveId || event.liveId !== cur.liveId) return
 
     switch (event.type) {
       case 'liveChat.state':
