@@ -18,11 +18,15 @@ import {
 
 class FakeWebContents extends EventEmitter {
   destroyed = false
+  webrtcPolicies: string[] = []
   constructor(readonly id: number) {
     super()
   }
   isDestroyed(): boolean {
     return this.destroyed
+  }
+  setWebRTCIPHandlingPolicy(policy: string): void {
+    this.webrtcPolicies.push(policy)
   }
   destroy(): void {
     this.destroyed = true
@@ -66,15 +70,18 @@ describe('liveChat:set-mic-gate IPC', () => {
     expect(isLiveChatMicArmed()).toBe(true)
     expect(isLiveChatMicArmed(10)).toBe(true)
     expect(isLiveChatMicArmed(20)).toBe(false)
+    expect(a.webrtcPolicies).toEqual(['default_public_interface_only'])
 
     expect(await invoke(b, true)).toEqual({ granted: true, status: 'granted' })
     expect(await invoke(a, false)).toEqual({ granted: false, status: 'denied' })
     expect(isLiveChatMicArmed(10)).toBe(false)
     expect(isLiveChatMicArmed(20)).toBe(true)
     expect(isLiveChatMicArmed()).toBe(true)
+    expect(a.webrtcPolicies).toEqual(['default_public_interface_only', 'disable_non_proxied_udp'])
 
     expect(await invoke(b, false)).toEqual({ granted: false, status: 'denied' })
     expect(isLiveChatMicArmed()).toBe(false)
+    expect(b.webrtcPolicies).toEqual(['default_public_interface_only', 'disable_non_proxied_udp'])
   })
 
   it('checks and requests macOS microphone access via systemPreferences', async () => {

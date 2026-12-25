@@ -7,6 +7,19 @@ import type { SafeIpcHandle } from './native-plugins/ipc'
 const armedWebContents = new Set<number>()
 const cleanupByWebContents = new Map<number, () => void>()
 
+const WEBRTC_LIVE_CHAT_POLICY = 'default_public_interface_only'
+const WEBRTC_RESTRICTED_POLICY = 'disable_non_proxied_udp'
+
+function setWebRtcPolicy(
+  sender: WebContents,
+  policy: 'default_public_interface_only' | 'disable_non_proxied_udp',
+): void {
+  if (sender.isDestroyed()) return
+  if (typeof sender.setWebRTCIPHandlingPolicy === 'function') {
+    sender.setWebRTCIPHandlingPolicy(policy)
+  }
+}
+
 export interface LiveChatMicGateDeps {
   platform?: NodeJS.Platform
   getMediaAccessStatus?: (mediaType: 'microphone') => string
@@ -32,6 +45,10 @@ function disarmWebContents(id: number): void {
 function armWebContents(sender: WebContents): void {
   const id = sender.id
   armedWebContents.add(id)
+  // Main windows default to `disable_non_proxied_udp` (with WINDOW_PROXY pointing at a blackhole
+  // port) to keep artifact frames off direct UDP. While the user's explicit Live Chat call is
+  // active, allow WebRTC audio over the default route interface and restore restriction on exit.
+  setWebRtcPolicy(sender, WEBRTC_LIVE_CHAT_POLICY)
   if (cleanupByWebContents.has(id)) return
 
   const onDestroyed = (): void => {
@@ -46,6 +63,7 @@ function armWebContents(sender: WebContents): void {
   sender.once('destroyed', onDestroyed)
   sender.on('did-start-navigation', onNavigation)
   cleanupByWebContents.set(id, () => {
+    setWebRtcPolicy(sender, WEBRTC_RESTRICTED_POLICY)
     if (!sender.isDestroyed()) {
       sender.removeListener('destroyed', onDestroyed)
       sender.removeListener('did-start-navigation', onNavigation)
