@@ -440,6 +440,12 @@ import { PluginActivityStore } from './plugin-runtime/activity'
 import { botSshDeps, givenTools } from './host/bot-ssh'
 import { pluginCatalog } from './host/plugin-catalog'
 import { avatarHandlers } from './host/avatar-handlers'
+import {
+  createHostLiveChatManager,
+  liveChatHandlers,
+  notifyLiveChatAttention,
+} from './host/live-chat'
+import type { LiveChatManager } from './live-chat/manager'
 import { HostExternalBots } from './host/external-bots'
 import { pluginChoiceHandlers } from './host/plugin-choices'
 import { createPluginControl } from './host/plugin-control'
@@ -813,6 +819,7 @@ export class AgentHost {
     log: (level, message) => this.diagnostics.log(level, message),
   })
   private readonly htmlPreviews: HtmlPreviews
+  private readonly liveChat: LiveChatManager
   private gitUnsubscribe: (() => void)[] = []
   /** Ports keeping a project's git status live, by path key. */
   private readonly gitRetains = new GitRetains()
@@ -3226,6 +3233,7 @@ export class AgentHost {
       ...(options.agentTimings ? { timings: options.agentTimings } : {}),
       status: (status) => {
         this.hub.broadcast({ type: 'agent.status', status })
+        this.liveChat?.notifyAgentStatusChanged(status.id, status)
         this.limitsNoticed(status)
         this.routines.limitsChanged(status.id)
         this.tasks?.recheck()
@@ -4162,6 +4170,7 @@ export class AgentHost {
           this.browserRoutes.removeSessions([sessionId])
           this.bots.clearTemporaryGrantsForSession(sessionId)
           this.sshTools.cleanupSession(sessionId)
+          this.liveChat.notifySessionRemoved(sessionId)
           void this.bots.onMainSessionRemoved(sessionId)
           void this.bots.onLocalSessionRemoved(sessionId)
           this.hub.broadcast(event)
@@ -4176,6 +4185,7 @@ export class AgentHost {
           for (const sid of sessionIds) {
             this.bots.clearTemporaryGrantsForSession(sid)
             this.sshTools.cleanupSession(sid)
+            this.liveChat.notifySessionRemoved(sid)
           }
           this.htmlPreviews.end(sessionIds)
           options.send({ type: 'host:sessions-ended', sessionIds })
@@ -4199,6 +4209,7 @@ export class AgentHost {
           }
         },
         attention: (sessionId, kind, title, body, request, facts, meta) => {
+          notifyLiveChatAttention(this.liveChat, this.sessions, sessionId, kind, body)
           if (kind === 'error') this.sessionFailed(sessionId)
           const agentId = this.sessions.has(sessionId)
             ? this.sessions.summary(sessionId).agentId
@@ -4260,6 +4271,14 @@ export class AgentHost {
         subagentEnded: () => options.send({ type: 'host:sound', scenario: 'subtask' }),
         completed: () => void this.star.turnCompleted(),
       },
+    })
+    this.liveChat = createHostLiveChatManager({
+      agents: this.agents,
+      sessions: this.sessions,
+      getSettings: () => this.settings,
+      defaultCwd: () => options.homeDir ?? options.userDataPath,
+      broadcast: (event) => this.hub.broadcast(event),
+      log,
     })
     // Watch every state file under userDataPath so ENOSPC on sessions.json, agent-processes.json,
     // and other host files surfaces the same disk-full warning as threads.db.
@@ -10434,6 +10453,7 @@ export class AgentHost {
       for (const controller of this.activeWorkflowPlans.values()) controller.abort()
       this.activeWorkflowPlans.clear()
       this.tasks.close()
+      this.liveChat.dispose()
       this.migration.dispose()
       this.releaseNetwork()
       this.externalBots.close()
@@ -12125,6 +12145,7 @@ export class AgentHost {
       'bots.pin': ({ botId, pinned, scope }) => this.bots.groups.pinBot(botId, pinned, scope),
       'bots.pinGroup': ({ id, pinned }) => this.bots.groups.pinGroup(id, pinned),
       ...avatarHandlers(this.bots, this.marketCommunity, this.marketIcons),
+      ...liveChatHandlers(this.liveChat),
       ...this.externalBots.handlers(this.bots.external),
       'bots.listTargets': async (params) => ({
         targets: await this.bots.listTargets(params?.botId, undefined, {

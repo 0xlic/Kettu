@@ -28,8 +28,10 @@ export interface PermissionContext {
  * to the app's own page, in its main frame. Everything else, such as notifications, media and
  * geolocation, is denied. While an agent uses the computer (`capturing`), that page may also
  * capture what is on screen, never a camera or a microphone, for the pane that shows the agent's
- * window; which window it gets is the display media handler's choice. The page of a window that
- * shows another computer's screen (`isScreenUrl`) may only fill the display and take its keys.
+ * window; which window it gets is the display media handler's choice. While Live Chat holds the
+ * microphone gate (`microphone`), that page may request audio-only `media`, never video or
+ * audio+video. The page of a window that shows another computer's screen (`isScreenUrl`) may only
+ * fill the display and take its keys.
  */
 export function isPermissionAllowed(
   permission: string,
@@ -37,13 +39,20 @@ export function isPermissionAllowed(
   isOwnUrl: (url: string | undefined) => boolean,
   capturing = false,
   isScreenUrl: (url: string | undefined) => boolean = () => false,
+  microphone = false,
 ): boolean {
   if (!context.isMainFrame) return false
   if (isScreenUrl(context.url)) return SCREEN_PERMISSIONS.has(permission)
   if (!isOwnUrl(context.url)) return false
   if (ALLOWED_PERMISSIONS.has(permission)) return true
   if (permission === 'display-capture') return capturing
-  return permission === 'media' && capturing && context.mediaTypes?.length === 0
+  if (permission === 'media') {
+    if (capturing && context.mediaTypes?.length === 0) return true
+    if (microphone && context.mediaTypes?.length === 1 && context.mediaTypes[0] === 'audio') {
+      return true
+    }
+  }
+  return false
 }
 
 /**
@@ -58,6 +67,7 @@ export function restrictPermissions(
   isFramed: (webContents: WebContents) => boolean,
   capturing: () => boolean = () => false,
   isScreenUrl: (url: string | undefined) => boolean = () => false,
+  microphone: () => boolean = () => false,
 ): void {
   session.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const mediaTypes = 'mediaTypes' in details ? details.mediaTypes : undefined
@@ -69,19 +79,27 @@ export function restrictPermissions(
           isOwnUrl,
           capturing(),
           isScreenUrl,
+          microphone(),
         ),
     )
   })
   session.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+    const mediaType = 'mediaType' in details ? details.mediaType : undefined
+    const mediaTypes = mediaType === 'audio' ? ['audio'] : undefined
     return (
       webContents !== null &&
       !isFramed(webContents) &&
       isPermissionAllowed(
         permission,
-        { url: details.requestingUrl ?? requestingOrigin, isMainFrame: details.isMainFrame },
+        {
+          url: details.requestingUrl ?? requestingOrigin,
+          isMainFrame: details.isMainFrame,
+          mediaTypes,
+        },
         isOwnUrl,
         false,
         isScreenUrl,
+        microphone(),
       )
     )
   })

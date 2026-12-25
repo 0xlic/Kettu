@@ -115,6 +115,11 @@
       "description": "由小模型为每个会话命名一次，会用掉少量智能体的套餐额度。",
       "keywords": "标题 命名 会话 模型 额度 title name session"
     },
+    "liveChat": {
+      "name": "实时语音对话",
+      "description": "在任意会话中使用可用账号进行实时语音或文字交流，并随时向当前会话的智能体派发任务。",
+      "keywords": "实时 对话 语音 聊天 麦克风 live chat voice realtime audio"
+    },
     "continueAfterLimit": {
       "name": "套餐限额重置后自动继续",
       "description": "被套餐限额停下的会话，在窗口重置后自己接着做。为避免冷缓存全量重写消耗大量额度，当上下文达到 150k tokens 且重置时提示词缓存已过期，会自动暂停续跑。",
@@ -1736,6 +1741,30 @@
     "installsOnFirstUse": "首次使用时安装",
     "account": "账号",
     "refreshAccount": "重新读取账号",
+    "liveChat": {
+      "group": "实时对话",
+      "includeName": "加入实时对话账号池",
+      "globalDisabledNote": "全局实时对话已在 设置 › 对话 中关闭，此处的单账号偏好会保留。",
+      "poolEligible": "可用于 /chat 实时语音对话，当前共享账号池共有 {{count}} 个可用 ChatGPT 订阅账号。",
+      "excludedNote": "已从账号池排除，当前账号池仍有 {{count}} 个其他可用账号。",
+      "needsSubscription": "需要登录 ChatGPT 订阅账号（API Key 模式暂不支持实时对话）。",
+      "needsSignIn": "登录 ChatGPT 订阅账号后即可自动加入实时对话账号池。",
+      "credentialExpired": "登录状态已过期，重新登录后即可恢复实时对话。",
+      "officialDisabled": "当前停用了官方来源并改用第三方服务商，暂不可加入实时对话账号池。",
+      "agentTurnedOff": "启用此智能体后方可加入实时对话账号池。",
+      "voiceName": "语音音色",
+      "voiceDesc": "实时对话账号池统一使用的首选音色。",
+      "voiceAuto": "自动（账号默认）",
+      "status": {
+        "ready": "已加入池",
+        "excluded": "已排除",
+        "noSubscription": "需订阅账号",
+        "signedOut": "未登录",
+        "expired": "已过期",
+        "unavailable": "不可用",
+        "globalOff": "全局已关"
+      }
+    },
     "usage": "套餐用量",
     "checkLimits": "查看套餐限额",
     "program": "程序",

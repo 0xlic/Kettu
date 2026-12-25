@@ -582,6 +582,17 @@ const ENTRIES = {
     access: 'change',
     ...flag('general', 'sessionTitles', (file) => file.general.sessionTitles),
   },
+  'general.live-chat': {
+    section: 'conversation',
+    row: 'live-chat',
+    group: 'conversation.groups.composer',
+    name: 'general.liveChat.name',
+    description: 'general.liveChat.description',
+    keywords: 'general.liveChat.keywords',
+    part: 'host',
+    access: 'change',
+    ...flag('general', 'liveChat', (file) => file.general.liveChat),
+  },
   'general.continue-after-limit': {
     section: 'agents',
     row: 'continue-after-limit',

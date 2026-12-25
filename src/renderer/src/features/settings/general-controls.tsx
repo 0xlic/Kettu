@@ -167,6 +167,7 @@ export function GeneralSwitch({
     | 'autoResumeAfterUpdate'
     | 'confirmQuitWhileRunning'
     | 'sessionTitles'
+    | 'liveChat'
     | 'localizeUpstreamTitles'
     | 'continueAfterLimit'
     | 'autoSwitchAccountOnLimit'

@@ -639,6 +639,7 @@
     "heading": "Commands",
     "multiAgentGroup": "Multi-agent collaboration",
     "swarmPreviewBadge": "Preview · High multi-agent usage",
+    "liveChatDesc": "Start or stop real-time voice live chat for this session",
     "swarmBoardDesc": "Open this session’s Swarm panel on the right",
     "swarmBoardBadge": "Local · {{shortcut}}",
     "swarmBoardOpened": "Opened Swarm panel",

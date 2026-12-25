@@ -72,6 +72,7 @@ import { AntigravityLoginDialog } from './antigravity-login-dialog'
 import { consumePendingAgyLogin } from './antigravity-login-state'
 import { AgentCapabilitiesGroup } from './agent-capabilities'
 import { FavoriteModelsGroup } from './favorite-models'
+import { AgentLiveChatSection } from './agent-live-chat-section'
 import { GroupLabel, ItemPageHeader, RowFrame, RowGroup, RowText } from './rows'
 import { useScopedDot } from './use-scoped-dot'
 import { RenameDialog, DangerGroup } from './agent-danger'
@@ -664,6 +665,8 @@ function AgentPageBody({ status }: { status: AgentStatus }) {
         dshAccount ? null : (
           <UsageGroup status={status} reading={reading} running={running} />
         )}
+
+        <AgentLiveChatSection status={status} officialDisabled={officialDisabled} />
 
         <FavoriteModelsGroup key={status.id} status={status} />
 

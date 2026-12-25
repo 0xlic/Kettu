@@ -305,6 +305,9 @@ export interface SettingsFile {
     minimizeOnClose: boolean // with `background`, minimize that window instead of hiding it; see close-behavior.ts
     trayIcon: boolean // show the icon in the menu bar, notification area or system tray
     sessionTitles: boolean // a small model titles a session its agent leaves untitled
+    liveChat: boolean // enable global real-time live chat across eligible accounts
+    liveChatDisabledAgents: AgentId[] // eligible agents excluded from the live chat pool
+    liveChatVoice: string // preferred live chat voice id; empty uses provider default
     promptSuggestions: boolean // the agent guesses the next message after a turn, filled with Tab
     continueAfterLimit: boolean // a session carries on when the window that stopped it resets
     /** Automatically resume interrupted sessions after an app update restart (on by default). */
@@ -1303,6 +1306,9 @@ export const DEFAULT_SETTINGS: SettingsFile = {
     minimizeOnClose: false,
     trayIcon: true,
     sessionTitles: true,
+    liveChat: true,
+    liveChatDisabledAgents: [],
+    liveChatVoice: '',
     promptSuggestions: true,
     continueAfterLimit: true,
     autoResumeAfterUpdate: true,
@@ -1681,6 +1687,12 @@ export interface HostSettings {
     customLogPaths?: Partial<Record<AgentId, string[]>>
   }
   sessionTitles: boolean // write a title for a session its agent leaves untitled
+  /** Enable global real-time live chat across eligible accounts; omitted/true means enabled. */
+  liveChat?: boolean
+  /** Eligible agents excluded from the live chat account pool. */
+  liveChatDisabledAgents?: AgentId[]
+  /** Preferred live chat voice id; empty uses provider default. */
+  liveChatVoice?: string
   promptSuggestions: boolean // ask the agent for a guess at the next message after each turn
   continueAfterLimit: boolean // carry a session on when the window that stopped it resets
   /** Automatically resume interrupted sessions after an app update restart; omitted/true means enabled. */

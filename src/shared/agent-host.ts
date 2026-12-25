@@ -18,6 +18,7 @@ import type {
 } from './diff-change'
 import type { GitSwitchContract } from './git-switch'
 import { GIT_GRAPH_METHODS, type GitGraphContract } from './git-graph-filter'
+import { LIVE_CHAT_METHODS, type LiveChatHostContract, type LiveChatHostEvent } from './live-chat'
 import type { IdleArchiveDays } from './idle-archive'
 import type { KettuBuiltinGroup } from './kettu-builtin'
 import type { McpCheck, McpDiscovery, McpDiscoveryRow, McpImportChoice } from './mcp-discovery'
@@ -2404,7 +2405,8 @@ export interface HostContract
     GitStashContract,
     GitCommitActionContract,
     GitGraphContract,
-    ExternalBotContract {
+    ExternalBotContract,
+    LiveChatHostContract {
   'agents.list': { params: void; result: AgentStatus[] }
   'agents.check': { params: { agentId?: AgentId }; result: AgentStatus[] }
   'agents.reloadEnvironment': { params: void; result: AgentStatus[] }
@@ -6073,6 +6075,7 @@ export const HOST_METHODS = [
   'migration.cancelScan',
   'migration.inspectOffline',
   'migration.apply',
+  ...LIVE_CHAT_METHODS,
 ] as const satisfies readonly HostMethod[]
 
 /** `sessions.list({ since })` 返回的修订号增量同步结果。 */
@@ -6258,6 +6261,7 @@ export type HostEvent =
       allRead?: boolean
     }
   | { type: 'reminder.changed'; reminder?: SessionReminder; removedId?: string }
+  | LiveChatHostEvent
 
 /** 后台任务完整运行日志的分段读取结果（供居中日志弹窗按需向前分页加载与实时跟随）。 */
 export interface TaskLogResult {

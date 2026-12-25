@@ -123,7 +123,8 @@ import { setPaneSelection, useArtifactsStore } from '@renderer/stores/artifacts'
 import { useSettingsStore } from '@renderer/stores/settings'
 import { showSending, suppressSuggestion, useThreadsStore } from '@renderer/stores/threads'
 import { artifactShown, isBotBoardPanel, openBotManage, useViewStore } from '@renderer/stores/view'
-import { isSwarmBoardCommand, resolveSwarmModelLabel } from '@renderer/features/swarm/swarm-model'
+import { resolveSwarmModelLabel } from '@renderer/features/swarm/swarm-model'
+import { isLocalSlashCommand, tryLocalSlashCommand } from '../../live-chat/composer-command'
 import { SwarmWorkerModelControl } from '@renderer/features/swarm/swarm-worker-bar'
 import { useSwarmContext } from '@renderer/features/swarm/use-swarm'
 import { Glyph } from '@renderer/features/shell/glyph'
@@ -1364,26 +1365,24 @@ function ComposerInner({
   const swarmPaneAvailable = sidePanelAvailable || isBotMain
   const sideOn = sidePanelAvailable && session.hasSideChat
   const swarm = useSwarmContext(sessionId)
-  const isSwarmBoardDraft = useBoxText(box, isSwarmBoardCommand)
+  const liveChatOn = useSettingsStore((s) => s.settings.general.liveChat ?? true)
+  const isSwarmBoardDraft = useBoxText(box, isLocalSlashCommand)
+  const hasSwarmCmd = swarmPaneAvailable && swarm.hasSwarm
   const builtin = useMemo(
-    () => builtinCommands(sideOn, t, { hasSwarm: swarmPaneAvailable && swarm.hasSwarm }),
-    [sideOn, t, swarmPaneAvailable, swarm.hasSwarm],
+    () => builtinCommands(sideOn, t, { hasSwarm: hasSwarmCmd, liveChat: liveChatOn }),
+    [sideOn, t, hasSwarmCmd, liveChatOn],
   )
   const commands = useSlashCommands(hostId, builtin, session.commands)
-  // Intercept `/swarm board` locally to open the Swarm pane without sending it to the model.
-  const openSwarmBoardLocally = (): boolean => {
-    if (!swarmPaneAvailable) return false
-    const raw = box.editor.current?.text() ?? box.source.text
-    if (!isSwarmBoardCommand(raw)) return false
-    if (!swarm.hasSwarm) {
-      toast(t('slash.swarmBoardEmpty'), undefined, { tone: 'info' })
-      return true
-    }
-    box.take()
-    swarm.openSwarmPane()
-    toast(t('slash.swarmBoardOpened'), undefined, { tone: 'info' })
-    return true
-  }
+  // Intercept `/chat` and `/swarm board` locally without sending them to the model.
+  const openSwarmBoardLocally = (): boolean =>
+    tryLocalSlashCommand(
+      sessionId,
+      box.editor.current?.text() ?? box.source.text,
+      () => void box.take(),
+      swarmPaneAvailable,
+      swarm,
+      t,
+    )
   const askBeside = (): boolean => {
     if (!sideOn) return false
     const raw = box.editor.current?.text() ?? box.source.text

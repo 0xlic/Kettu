@@ -5,6 +5,7 @@
 // API by nobody thinking of it.
 
 import type { HostMethod } from './agent-host'
+import { LIVE_CHAT_METHODS } from './live-chat'
 import type { FixedPermission } from './plugin-permissions'
 
 /**
@@ -738,6 +739,7 @@ export const HOST_METHODS_CLOSED = {
     'migration.cancelScan',
     'migration.inspectOffline',
     'migration.apply',
+    ...LIVE_CHAT_METHODS,
   ],
   trust: [
     'projects.changeFolder',

@@ -830,6 +830,14 @@ export const HOST_REQUEST_LIMITS: Readonly<Record<HostMethod, number | null>> = 
   'migration.cancelScan': HOST_MS,
   'migration.inspectOffline': AGENT_MS,
   'migration.apply': NONE,
+  'liveChat.status': HOST_MS,
+  'liveChat.voices': AGENT_MS,
+  'liveChat.start': AGENT_MS,
+  'liveChat.stop': HOST_MS,
+  'liveChat.switchAccount': AGENT_MS,
+  'liveChat.sendText': HOST_MS,
+  'liveChat.sendAudio': HOST_MS,
+  'liveChat.dispatch': HOST_MS,
 }
 
 /** How long to wait for `method`'s answer; null to wait as long as it takes. */

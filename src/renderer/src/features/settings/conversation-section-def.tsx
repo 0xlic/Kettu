@@ -114,6 +114,12 @@ export function useConversationSection(): SectionDef {
         ),
       },
       {
+        id: 'live-chat',
+        setting: 'general.live-chat',
+        group: composer,
+        render: () => <GeneralSwitch field="liveChat" label={t('general.liveChat.name')} />,
+      },
+      {
         id: 'thinking-translation-model',
         setting: 'general.thinking-translation-model',
         group: display,

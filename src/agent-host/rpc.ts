@@ -142,6 +142,12 @@ const LIVE_METHODS: ReadonlySet<string> = new Set<HostMethod>([
   'git.cancelGraph',
   'ssh.claimSignIn',
   'ssh.answerSignIn',
+  'liveChat.start',
+  'liveChat.stop',
+  'liveChat.switchAccount',
+  'liveChat.sendText',
+  'liveChat.sendAudio',
+  'liveChat.dispatch',
 ])
 
 /** Reads that tell the host something of the port, which each request must reach. */

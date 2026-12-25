@@ -394,7 +394,7 @@ export function useSettingsSections(client: ClientParts): SectionDef[][] {
               ...take(general, ['send-key', 'running-send']),
               ...take(conversation, ['restore-prompt-on-cancel', 'restore-attachments-on-cancel']),
               ...take(general, ['new-session-list']),
-              ...take(conversation, ['indicators', 'prompt-suggestions']),
+              ...take(conversation, ['indicators', 'prompt-suggestions', 'live-chat']),
             ])
           : []),
         ...under(display, [

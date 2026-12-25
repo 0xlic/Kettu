@@ -4,18 +4,27 @@ import type { SlashCommand } from '@shared/thread'
 const NONE: SlashCommand[] = []
 
 /**
- * Kettu 内置本地命令（绝不发送给底层模型）：
- * - `/btw`：在有侧聊的会话中发起侧聊提问；
- * - `/swarm board`：在已存在 Swarm 的会话（含 Worker 子会话）中本地打开右侧 Swarm 面板。
+ * Kettu built-in local slash commands (never sent to the underlying model):
+ * - `/chat`: start or stop real-time live chat for this session;
+ * - `/btw`: ask a side-chat question without interrupting the current turn;
+ * - `/swarm board`: open this session's Swarm panel locally.
  */
 export function builtinCommands(
   sideChat: boolean,
   t: TFunction<'composer'>,
-  options?: { hasSwarm?: boolean },
+  options?: { hasSwarm?: boolean; liveChat?: boolean },
 ): SlashCommand[] {
   const hasSwarm = options?.hasSwarm === true
-  if (!sideChat && !hasSwarm) return NONE
+  const liveChat = options?.liveChat === true
+  if (!sideChat && !hasSwarm && !liveChat) return NONE
   const list: SlashCommand[] = []
+  if (liveChat) {
+    list.push({
+      name: 'chat',
+      description: t('slash.liveChatDesc'),
+      source: { kind: 'kettu' },
+    })
+  }
   if (hasSwarm) {
     list.push({
       name: 'swarm board',

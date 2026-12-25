@@ -180,6 +180,7 @@ import {
 } from '@renderer/stores/bots'
 import { routinesHostClosed, routinesHostOpened, useRoutinesStore } from '@renderer/stores/routines'
 import { useIdleReleaseStore } from '@renderer/stores/idle-release'
+import { useLiveChatStore } from '@renderer/stores/live-chat'
 import { useProtocolBridgeStore } from '@renderer/stores/protocol-bridge'
 import {
   autoFixHostClosed,
@@ -383,6 +384,7 @@ export function onHostEvent(event: HostEvent, hostId: string | null = null): voi
       forgetViewers(event.sessionId)
       forgetSessionBrowserTabs(event.sessionId)
       forgetSessionMedia(event.sessionId)
+      useLiveChatStore.getState().clearSession(event.sessionId)
       invalidateFilePreviewCache({ sessionId: event.sessionId })
       const wasPrepared = preparedRemoved(event.sessionId) || botPreparedRemoved(event.sessionId)
       const unlisted = wasPrepared || event.prepared === true
@@ -553,6 +555,14 @@ export function onHostEvent(event: HostEvent, hostId: string | null = null): voi
       return
     case 'plugins.viewChanged':
       pluginViewChanged(hostId, event.pluginId, event.views)
+      return
+    case 'liveChat.state':
+    case 'liveChat.transcript':
+    case 'liveChat.audioDelta':
+    case 'liveChat.handoff':
+    case 'liveChat.failoverRequired':
+    case 'liveChat.closed':
+      useLiveChatStore.getState().handleHostEvent(event)
       return
   }
   receiveArtifactEvent(event, hostId)

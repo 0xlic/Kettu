@@ -800,6 +800,9 @@ const api: KettuApi = {
   gitMenu: {
     setState: (state) => send('app:set-git-menu', state),
   },
+  liveChat: {
+    setMicGate: (active) => invoke('liveChat:set-mic-gate', active),
+  },
 }
 
 contextBridge.exposeInMainWorld('kettu', api)

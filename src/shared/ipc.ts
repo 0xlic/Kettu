@@ -158,6 +158,7 @@ import type {
   RemoteDesktopRemoteMethod,
 } from './remote-desktop'
 import type * as gitMenu from './git-menu'
+import type { LiveChatIpcInvokes, LiveChatPart } from './live-chat-ipc'
 import type * as screens from './screen-window'
 import type * as unread from './unread-files'
 import type { PreparedReport, ReportFileView, ReportRequest, ReportSubmitResult } from './report'
@@ -193,12 +194,10 @@ import type {
 export interface AddAgentOptions {
   sharedConfig?: boolean
 }
-
 /** How a host of the account is connected to: alone, or in a batch under one code. */
 export interface DiscoveredPairOptions {
   group?: PairGroup
 }
-
 export interface AppInfo {
   name: string
   version: string
@@ -209,33 +208,27 @@ export interface AppInfo {
   logsPath?: string
   isPackaged: boolean
 }
-
 /** Steps to reproduce being recorded, in Unix milliseconds. */
 export interface ReportRecording {
   startedAt: number
   endsAt: number
 }
-
 /** A bundle prepared, or why not: too large for the range and extras chosen, or failed. */
 export type ReportPrepareResult =
   { ok: true; report: PreparedReport } | { ok: false; reason: 'too_large' | 'failed' }
-
 /** Something the user did in a window, for the log: ids, counts and switches, never text. */
 export interface ActionReport {
   at: number
   name: string
   data?: Record<string, string | number | boolean | null>
 }
-
 /** The system's default browser: its name and a small PNG of its icon; null where unknown. */
 export interface DefaultBrowser {
   name: string | null
   icon: string | null // a `data:image/png` URL
 }
-
 /** The icon of each site opened from Kettu, as a `data:` URL by origin; null for none. */
 export type SiteIconMap = Record<string, string | null>
-
 /** A change to the sites' icons. */
 export type SiteIconEvent =
   | { kind: 'set'; origin: string; icon: string | null }
@@ -243,7 +236,6 @@ export type SiteIconEvent =
   | { kind: 'cleared' }
   /** An icon loaded for a link's site, which that site has not been opened for. */
   | { kind: 'link'; origin: string; icon: string }
-
 /** What the operating system reports for Kettu's login item right now. */
 export interface LoginItemStatus {
   /** A development build cannot register one. */
@@ -257,13 +249,11 @@ export interface LoginItemStatus {
   /** Localized message from the most recent failed login-item sync attempt, if any. */
   error?: string | null
 }
-
 /** A file the Files pane holds unsaved edits for, by its project and its path in it. */
 export interface UnsavedFile {
   projectPath: string
   path: string
 }
-
 /**
  * What main asks a window to confirm before it quits, restarts to update or, on macOS, closes
  * with unsaved files.
@@ -282,7 +272,6 @@ export interface QuitRequest {
   /** A restart to update may wait for the working sessions to finish instead of stopping them. */
   whenIdle: boolean
 }
-
 /** What a restart would stop, as the update dialog shows it. */
 export interface RunningWork {
   sessions: BusySession[]
@@ -456,7 +445,12 @@ export type AppIconBundleStatus =
 
 /** Request/response contract of every `ipcRenderer.invoke` channel, keyed by channel name. */
 export interface IpcInvokeContract
-  extends screens.ScreenWindowInvokes, unread.UnreadFilesInvokes, SharingPageInvokes, CrashInvokes {
+  extends
+    screens.ScreenWindowInvokes,
+    unread.UnreadFilesInvokes,
+    SharingPageInvokes,
+    CrashInvokes,
+    LiveChatIpcInvokes {
   'app:get-info': { args: []; result: AppInfo }
   'app:user-at-window': { args: []; result: boolean }
   'caret:usual-blink': { args: []; result: number | null }
@@ -1422,7 +1416,12 @@ export interface WebLockApi {
 
 /** API the preload script exposes to the renderer as `window.kettu`. */
 export interface KettuApi
-  extends screens.ScreenWindowsPart, unread.UnreadFilesPart, CaretPart, gitMenu.GitMenuPart {
+  extends
+    screens.ScreenWindowsPart,
+    unread.UnreadFilesPart,
+    CaretPart,
+    gitMenu.GitMenuPart,
+    LiveChatPart {
   /** The system of the device the page runs on, which picks the shortcuts' modifier. */
   platform: Platform
   /** The desktop app's window, or the web client in a browser, which has no main process. */

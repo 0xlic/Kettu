@@ -158,6 +158,7 @@ import type { IslandBridge } from './island/bridge'
 import { registerNativePluginIpc, type NativePluginIpcHost } from './native-plugins/ipc'
 import { registerConfigSyncIpc, type ConfigSyncIpcHost } from './sync/ipc'
 import { registerCaretIpc } from './caret-ipc'
+import { registerLiveChatIpc } from './live-chat-ipc'
 import { registerUnreadFilesIpc } from './unread-files-ipc'
 import { notifyTest, previewNotificationSound } from './notifications'
 import { locateOutsideItem, openLocalFile, showLocalItem } from './open-file'
@@ -1596,6 +1597,7 @@ export function registerIpcHandlers({
   registerNativePluginIpc(handle, nativePlugins)
   registerUnreadFilesIpc(handle)
   registerCaretIpc(handle)
+  registerLiveChatIpc(handle)
 
   handle('update:get-status', 0, () => updater.getStatus())
   handle('update:check', 0, () => updater.check())
@@ -2730,7 +2732,6 @@ export function registerIpcHandlers({
     }
   })
 }
-
 /** The menu bar panel's calls, taken from the panel's own page alone. */
 export function registerTrayIpc(panel: TrayPanel, hostAgents: TrayHostAgentsFeed): void {
   on('tray:open', (event, target) => {
@@ -2778,7 +2779,6 @@ export function registerTrayIpc(panel: TrayPanel, hostAgents: TrayHostAgentsFeed
     return hostAgents.snapshot()
   })
 }
-
 /** Bringing sign-ins from the user's own browsers; nothing these answer holds a cookie's value. */
 export function registerSignInIpc(signIns: SignIns): void {
   handle('sign-ins:sources', 0, () => signIns.sources())

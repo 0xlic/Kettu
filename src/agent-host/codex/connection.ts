@@ -206,6 +206,7 @@ import type {
 import { neutralCodexCwd } from './neutral-cwd'
 import { readCodexDefaultMode } from './originator'
 import { codexContextWindows, type CodexContextWindows, type ThreadWindow } from './context-windows'
+import { CodexRealtimeController } from './realtime'
 import { messageStream, methodNotFound, RpcClosed, RpcError, RpcPeer } from './rpc'
 import {
   shouldWrapSubagentNotification,
@@ -1024,6 +1025,10 @@ export class CodexConnection implements AgentConnection {
     isClosed: () => this.isClosed,
     log: (message) => this.hooks.log('warn', message),
   })
+  readonly realtime = new CodexRealtimeController({
+    request: <T>(method: string, params?: unknown) => this.call<T>(method, params),
+    log: (level, message) => this.hooks.log(level, message),
+  })
   private account: AgentAccount | null = null
   /** 最近一次 `account/read` 读到的 ChatGPT 账号原始套餐，用于识别 JWT 是否已刷新或切换。 */
   private lastAuthChatGptPlan: { email: string | null; planType: string } | null = null
@@ -1091,6 +1096,7 @@ export class CodexConnection implements AgentConnection {
       this.pending.clear()
       this.startup.close()
       this.windows.dispose()
+      this.realtime.dispose()
     })
   }
 
@@ -1109,6 +1115,7 @@ export class CodexConnection implements AgentConnection {
   close(): void {
     this.clearStallTimers()
     for (const record of this.threads.values()) this.clearPlanProposeTimer(record)
+    this.realtime.dispose()
     this.rpc.close()
     this.closeTransport()
   }
@@ -3712,7 +3719,13 @@ export class CodexConnection implements AgentConnection {
   /** The session whose replay a notification waits for; null for one that never waits. */
   private replayRoot(method: string, p: Record<string, unknown>): string | null {
     // The withdrawal of a request reaches it wherever it waits, and an account is no session's.
-    if (method === 'serverRequest/resolved' || method.startsWith('account/')) return null
+    if (
+      method === 'serverRequest/resolved' ||
+      method.startsWith('account/') ||
+      method.startsWith('thread/realtime/')
+    ) {
+      return null
+    }
     if (method === 'thread/started') {
       const parent = p.thread ? subagentParentId(p.thread as Thread) : null
       return parent ? this.topOf(parent) : null
@@ -3732,6 +3745,7 @@ export class CodexConnection implements AgentConnection {
   }
 
   private handleNotification(method: string, params: unknown): void {
+    if (this.realtime.handleNotification(method, params)) return
     const p = (params ?? {}) as Record<string, unknown>
     switch (method) {
       case 'serverRequest/resolved':
@@ -5404,4 +5418,10 @@ export class CodexConnection implements AgentConnection {
     }
     return mapped.limits
   }
+}
+
+export function isCodexConnection(
+  connection: AgentConnection | null | undefined,
+): connection is CodexConnection {
+  return connection instanceof CodexConnection
 }

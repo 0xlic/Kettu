@@ -96,6 +96,7 @@ const READS = new Set([
   'total',
   'unwatch',
   'versions',
+  'voices',
   'waiting',
   'watch',
   'workspaceList',
@@ -106,8 +107,13 @@ const READS = new Set([
   'attach',
 ])
 
-// Keystrokes and flow control: too many to log, and a terminal's input is never logged.
-const UNLOGGED = new Set(['terminals.input', 'terminals.ack', 'ssh.answerSignIn'])
+// Keystrokes, flow control, and audio frames: too many to log, and terminal input is never logged.
+const UNLOGGED = new Set([
+  'terminals.input',
+  'terminals.ack',
+  'ssh.answerSignIn',
+  'liveChat.sendAudio',
+])
 
 export function isReadMethod(method: string): boolean {
   const action = method.slice(method.lastIndexOf('.') + 1)

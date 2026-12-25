@@ -221,6 +221,7 @@ import { Sharing } from './sharing'
 import { KettuUnauthorized } from './sharing/kettu'
 import { onceFetch, type OnceSession } from './sharing/once'
 import { restrictPermissions } from './permissions'
+import { isLiveChatMicArmed } from './live-chat-ipc'
 import { QuitFlow } from './quit'
 import { loadStoredDevices } from './remote-devices'
 import { ScreenWindows } from './remote-desktop/screen-windows'
@@ -504,6 +505,7 @@ async function start(): Promise<void> {
     (contents) => isRevoked(contents) || hasPendingFrame(contents),
     () => !!computerHold?.window,
     (url) => rendererPage(url) === 'screen',
+    () => isLiveChatMicArmed(),
   )
   allowCallStacks(session.defaultSession, (url) => rendererPage(url) !== null)
   const windowHangs = createWindowHangWatch(app.commandLine.hasSwitch('remote-debugging-port'))
@@ -3446,10 +3448,8 @@ async function start(): Promise<void> {
         })
     }
     island.settingsChanged()
-    // The agent host reads `general.sessionTitles`, `general.lightModel`,
-    // `general.localizeUpstreamTitles`, `general.sessionTitleConstraints`,
-    // `general.thinkingTranslationModel`, `general.scratchRoot`, and
-    // `general.scratchSessionSubdirs`, which `reachesHost` cannot single out.
+    // The agent host reads several `general` fields (titles, lightModel, liveChat, scratch, etc.),
+    // which `reachesHost` cannot single out.
     if (
       reachesHost(changed) ||
       localeChanged ||

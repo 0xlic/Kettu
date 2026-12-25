@@ -70,6 +70,7 @@ import {
 import { resolveSwarmWorkerBarMode } from '@renderer/features/swarm/swarm-model'
 import { markSwarmAutoRevealed, useSwarmUiStore } from '@renderer/features/swarm/swarm-store'
 import { SwarmWorkerKilledBar } from '@renderer/features/swarm/swarm-worker-bar'
+import { LiveChatBar } from '@renderer/features/live-chat/live-chat-bar'
 import { DropOverlay } from './attachments/drop-overlay'
 import { useFileDrop } from './attachments/use-file-drop'
 import { cancelTurnWithRestore, syncSessionStopping } from './composer/cancel-restore'
@@ -692,6 +693,7 @@ function SessionBody({
                     placement="aboveEditor"
                     enabled={!!session && !archived && !away}
                   />
+                  <LiveChatBar sessionId={sessionId} />
                   <div className="flex min-h-0 flex-col">
                     {away ? (
                       (awayBar ?? (session && <HostAway host={away} inline />))

@@ -213,6 +213,7 @@ import {
 import { parseProjectsFile } from '../agent-host/storage'
 import { readJsonFile } from './json-file'
 import { isRetiredHarness } from '@shared/agents'
+import { checkLiveChatVoice } from '@shared/live-chat'
 import {
   AUTO_AGENT_HARNESSES,
   HARNESS_IDS,
@@ -730,6 +731,7 @@ function readCustomLogPaths(value: unknown): Partial<Record<AgentId, string[]>> 
 
 // Stored values read leniently, so a file a later version wrote keeps what this one knows.
 const LENIENT_FIELDS: Partial<Record<FieldSection, Record<string, (value: unknown) => unknown>>> = {
+  general: { liveChatDisabledAgents: (v) => readAgentIds(v as unknown[]) },
   appearance: {
     sidebarStyle: readSidebarStyle,
     sidebarOrder: readSidebarOrder,
@@ -898,6 +900,9 @@ const SECTION_FIELDS = {
     minimizeOnClose: isBoolean,
     trayIcon: isBoolean,
     sessionTitles: isBoolean,
+    liveChat: isBoolean,
+    liveChatDisabledAgents: checkAgentIds,
+    liveChatVoice: checkLiveChatVoice,
     promptSuggestions: isBoolean,
     continueAfterLimit: isBoolean,
     autoResumeAfterUpdate: isBoolean,
@@ -3327,6 +3332,8 @@ export function withMovedAgent(
     if (item.agents !== 'all') item.agents = item.agents.filter((id) => id !== agentId)
   }
   next.disabledAgents = next.disabledAgents.filter((id) => id !== agentId)
+  const liveDisabled = next.general.liveChatDisabledAgents
+  next.general.liveChatDisabledAgents = liveDisabled.filter((id) => id !== agentId)
   next.agentOrder = next.agentOrder.filter((id) => id !== agentId)
   delete next.agentProxies[agentId]
   delete next.startModes[agentId]
@@ -4121,6 +4128,9 @@ export function hostSettings(settings: SettingsFile, systemLocale: Locale): Host
       customLogPaths: structuredClone(settings.usage.customLogPaths ?? {}),
     },
     sessionTitles: settings.general.sessionTitles,
+    liveChat: settings.general.liveChat,
+    liveChatDisabledAgents: [...settings.general.liveChatDisabledAgents],
+    liveChatVoice: settings.general.liveChatVoice,
     promptSuggestions: settings.general.promptSuggestions,
     continueAfterLimit: settings.general.continueAfterLimit,
     autoResumeAfterUpdate: settings.general.autoResumeAfterUpdate,

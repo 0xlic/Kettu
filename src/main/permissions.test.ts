@@ -174,6 +174,44 @@ describe('isPermissionAllowed', () => {
       expect(isPermissionAllowed(permission, capture, isOwnUrl, true)).toBe(false)
     }
   })
+
+  it('grants audio-only media to the app main frame only while the microphone gate is armed', () => {
+    const audio = { ...own, mediaTypes: ['audio'] }
+    expect(isPermissionAllowed('media', audio, isOwnUrl, false, () => false, false)).toBe(false)
+    expect(isPermissionAllowed('media', audio, isOwnUrl, true, () => false, false)).toBe(false)
+    expect(isPermissionAllowed('media', audio, isOwnUrl, false, () => false, true)).toBe(true)
+  })
+
+  it('never grants camera, audio+video, or unspecified media even when microphone is armed', () => {
+    for (const mediaTypes of [['video'], ['audio', 'video'], []]) {
+      expect(
+        isPermissionAllowed('media', { ...own, mediaTypes }, isOwnUrl, false, () => false, true),
+      ).toBe(false)
+    }
+    expect(isPermissionAllowed('media', own, isOwnUrl, false, () => false, true)).toBe(false)
+  })
+
+  it('never grants microphone to subframes, artifacts, external pages, or screen windows', () => {
+    const screenUrl = `${APP_URL}screen.html`
+    const isScreenUrl = (url: string | undefined): boolean => url === screenUrl
+    for (const context of [
+      { url: APP_URL, isMainFrame: false, mediaTypes: ['audio'] },
+      { url: 'https://example.com/', isMainFrame: true, mediaTypes: ['audio'] },
+      {
+        url: 'kettu-artifact://0123456789abcdef0123456789/',
+        isMainFrame: true,
+        mediaTypes: ['audio'],
+      },
+      {
+        url: 'kettu-artifact://0123456789abcdef0123456789/',
+        isMainFrame: false,
+        mediaTypes: ['audio'],
+      },
+      { url: screenUrl, isMainFrame: true, mediaTypes: ['audio'] },
+    ]) {
+      expect(isPermissionAllowed('media', context, isOwnUrl, false, isScreenUrl, true)).toBe(false)
+    }
+  })
 })
 
 interface Handlers {
@@ -185,6 +223,8 @@ interface Handlers {
 function installed(
   isFramed: (webContents: WebContents) => boolean = () => false,
   capturing?: () => boolean,
+  isScreenUrl?: (url: string | undefined) => boolean,
+  microphone?: () => boolean,
 ): Handlers {
   const handlers: Partial<Handlers> = {}
   const session = {
@@ -192,7 +232,14 @@ function installed(
     setPermissionCheckHandler: (handler: Handlers['check']) => (handlers.check = handler),
     setDevicePermissionHandler: (handler: Handlers['device']) => (handlers.device = handler),
   }
-  restrictPermissions(session as unknown as Session, isOwnUrl, isFramed, capturing)
+  restrictPermissions(
+    session as unknown as Session,
+    isOwnUrl,
+    isFramed,
+    capturing,
+    isScreenUrl,
+    microphone,
+  )
   return handlers as Handlers
 }
 
@@ -285,5 +332,65 @@ describe('restrictPermissions', () => {
     expect(answers).toEqual([false, true])
     expect(check(framed, 'clipboard-sanitized-write', APP_URL, details)).toBe(false)
     expect(check(webContents, 'clipboard-sanitized-write', APP_URL, details)).toBe(true)
+  })
+
+  it('gates audio-only media requests and checks behind the microphone callback', () => {
+    let micArmed = false
+    const { request, check } = installed(undefined, undefined, undefined, () => micArmed)
+    const answers: boolean[] = []
+    const askMedia = (mediaTypes?: string[]) =>
+      request(webContents, 'media', (granted: boolean) => answers.push(granted), {
+        isMainFrame: true,
+        requestingUrl: APP_URL,
+        ...(mediaTypes !== undefined ? { mediaTypes } : {}),
+      })
+
+    askMedia(['audio'])
+    expect(
+      check(webContents, 'media', APP_URL, {
+        isMainFrame: true,
+        requestingUrl: APP_URL,
+        mediaType: 'audio',
+      }),
+    ).toBe(false)
+
+    micArmed = true
+    askMedia(['audio'])
+    askMedia(['video'])
+    askMedia(['audio', 'video'])
+    askMedia(undefined)
+    expect(answers).toEqual([false, true, false, false, false])
+
+    expect(
+      check(webContents, 'media', APP_URL, {
+        isMainFrame: true,
+        requestingUrl: APP_URL,
+        mediaType: 'audio',
+      }),
+    ).toBe(true)
+    expect(
+      check(webContents, 'media', APP_URL, {
+        isMainFrame: true,
+        requestingUrl: APP_URL,
+        mediaType: 'video',
+      }),
+    ).toBe(false)
+    expect(
+      check(webContents, 'media', APP_URL, {
+        isMainFrame: true,
+        requestingUrl: APP_URL,
+        mediaType: 'unknown',
+      }),
+    ).toBe(false)
+    expect(
+      check(webContents, 'media', APP_URL, { isMainFrame: true, requestingUrl: APP_URL }),
+    ).toBe(false)
+    expect(
+      check(webContents, 'media', APP_URL, {
+        isMainFrame: false,
+        requestingUrl: APP_URL,
+        mediaType: 'audio',
+      }),
+    ).toBe(false)
   })
 })

@@ -3783,5 +3783,48 @@
       "success": "Subtask finished",
       "error": "Subtask failed"
     }
+  },
+  "liveChat": {
+    "regionLabel": "Real-time live chat",
+    "state": {
+      "connecting": "Connecting…",
+      "listening": "Listening",
+      "muted": "Muted",
+      "speaking": "Speaking",
+      "switching": "Switching account…",
+      "error": "Live chat unavailable"
+    },
+    "switchedNotice": "Switched account",
+    "switchedReason": "Switched account automatically ({{reason}})",
+    "notePlaceholder": "Type a note for live chat…",
+    "actions": {
+      "mute": "Mute microphone",
+      "unmute": "Unmute microphone",
+      "expand": "Show transcript",
+      "collapse": "Hide transcript",
+      "hangUp": "End live chat",
+      "dismiss": "Dismiss",
+      "retry": "Retry",
+      "sendNote": "Send note",
+      "switchAccount": "Switch to next account in pool",
+      "openSettings": "Open Settings",
+      "openAgentsSettings": "Open Agent Settings"
+    },
+    "transcript": {
+      "empty": "Speak naturally or type a quick note below.",
+      "you": "You",
+      "assistant": "Live Chat",
+      "dispatched": "Dispatched to session agent"
+    },
+    "dispatch": {
+      "sendToAgent": "Send to agent",
+      "sentToast": "Dispatched to this session’s agent"
+    },
+    "error": {
+      "disabled": "Real-time live chat is turned off in Settings.",
+      "noAccount": "No eligible ChatGPT subscription account is available in the Live Chat pool.",
+      "micDenied": "Microphone access is required for Live Chat. Allow Kettu in system privacy settings and try again.",
+      "generic": "Live chat could not connect."
+    }
   }
 }

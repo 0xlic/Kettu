@@ -116,6 +116,11 @@
       "description": "A small model names each session once. Uses a little of the agent’s plan.",
       "keywords": "title name session model credits"
     },
+    "liveChat": {
+      "name": "Real-time live chat",
+      "description": "Talk in real time by voice or text in any session using eligible accounts, then dispatch work to the session's agent.",
+      "keywords": "live chat voice realtime audio talk call microphone"
+    },
     "continueAfterLimit": {
       "name": "Continue after a plan limit resets",
       "description": "A session stopped by a used-up plan window carries on by itself when the window resets. To avoid a costly cold-cache rewrite, automatic continue pauses when context is at least 150k tokens and the prompt cache will have expired by reset time.",
@@ -1743,6 +1748,30 @@
     "installsOnFirstUse": "Installs on first use",
     "account": "Account",
     "refreshAccount": "Read the account again",
+    "liveChat": {
+      "group": "Live Chat",
+      "includeName": "Include in Live Chat pool",
+      "globalDisabledNote": "Global Live Chat is turned off in Settings › Conversation. Your per-agent choice is preserved.",
+      "poolEligible": "Ready for /chat live voice. {{count}} ChatGPT subscription account(s) active in the shared pool.",
+      "excludedNote": "Excluded from the pool. {{count}} other eligible account(s) currently active.",
+      "needsSubscription": "Requires a ChatGPT subscription sign-in (API keys do not support Live Chat).",
+      "needsSignIn": "Sign in with a ChatGPT subscription account to join the Live Chat pool.",
+      "credentialExpired": "Sign-in has expired. Re-authenticate to restore Live Chat access.",
+      "officialDisabled": "Official ChatGPT source is disabled while using external model providers.",
+      "agentTurnedOff": "Turn this agent on to include it in the Live Chat pool.",
+      "voiceName": "Voice",
+      "voiceDesc": "Preferred voice used across the Live Chat pool.",
+      "voiceAuto": "Auto (account default)",
+      "status": {
+        "ready": "In pool",
+        "excluded": "Excluded",
+        "noSubscription": "Subscription needed",
+        "signedOut": "Signed out",
+        "expired": "Expired",
+        "unavailable": "Unavailable",
+        "globalOff": "Off globally"
+      }
+    },
     "usage": "Plan usage",
     "checkLimits": "Check plan limits",
     "program": "Program",

@@ -3614,5 +3614,48 @@
       "success": "子任务做完了",
       "error": "子任务没做成"
     }
+  },
+  "liveChat": {
+    "regionLabel": "实时语音对话",
+    "state": {
+      "connecting": "正在连接…",
+      "listening": "正在聆听",
+      "muted": "已静音",
+      "speaking": "正在回复",
+      "switching": "正在切换账号…",
+      "error": "实时对话不可用"
+    },
+    "switchedNotice": "已切换账号",
+    "switchedReason": "已自动切换账号（{{reason}}）",
+    "notePlaceholder": "输入文字补充给实时对话…",
+    "actions": {
+      "mute": "静音麦克风",
+      "unmute": "取消静音",
+      "expand": "展开转写面板",
+      "collapse": "收起转写面板",
+      "hangUp": "挂断并结束实时对话",
+      "dismiss": "关闭",
+      "retry": "重试",
+      "sendNote": "发送文字",
+      "switchAccount": "切换账号池中的下一个账号",
+      "openSettings": "打开设置",
+      "openAgentsSettings": "前往智能体设置"
+    },
+    "transcript": {
+      "empty": "可以直接说话，或在下方输入文字补充。",
+      "you": "你",
+      "assistant": "实时对话",
+      "dispatched": "已派发给当前会话智能体"
+    },
+    "dispatch": {
+      "sendToAgent": "派发给智能体",
+      "sentToast": "已将指令派发给当前会话的智能体"
+    },
+    "error": {
+      "disabled": "实时语音对话已在设置中关闭。",
+      "noAccount": "账号池中暂无可用的 ChatGPT 订阅账号。",
+      "micDenied": "实时对话需要麦克风权限，请在系统隐私设置中允许 Kettu 访问麦克风后重试。",
+      "generic": "实时对话连接失败。"
+    }
   }
 }
