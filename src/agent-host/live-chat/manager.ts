@@ -3,16 +3,17 @@
 
 import { randomUUID } from 'node:crypto'
 import type { AgentStatus } from '@shared/agent-host'
-import type {
-  LiveChatHostEvent,
-  LiveChatPoolStatus,
-  LiveChatProviderId,
-  LiveChatStartParams,
-  LiveChatStartResult,
-  LiveChatState,
-  LiveChatSwitchAccountParams,
-  LiveChatSwitchNotice,
-  LiveChatVoiceOption,
+import {
+  isLiveChatEndIntent,
+  type LiveChatHostEvent,
+  type LiveChatPoolStatus,
+  type LiveChatProviderId,
+  type LiveChatStartParams,
+  type LiveChatStartResult,
+  type LiveChatState,
+  type LiveChatSwitchAccountParams,
+  type LiveChatSwitchNotice,
+  type LiveChatVoiceOption,
 } from '@shared/live-chat'
 import { harnessOf, type AgentId } from '@shared/thread'
 import { HostError } from '../errors'
@@ -30,6 +31,8 @@ const MAX_INITIAL_ITEMS_CHARS = 10_000
 const MAX_ROLLING_TRANSCRIPTS = 24
 const MAX_TURN_SUMMARY_CHARS = 400
 const MAX_NOTICE_SUMMARY_CHARS = 240
+const DEFAULT_VOICE_END_AFTER_FAREWELL_MS = 800
+const DEFAULT_VOICE_END_MAX_WAIT_MS = 2_200
 
 export interface LiveChatSessionMessage {
   role: 'user' | 'assistant'
@@ -64,6 +67,8 @@ export interface LiveChatManagerDeps {
   emit(event: LiveChatHostEvent): void
   log(level: 'info' | 'warn' | 'error', msg: string, data?: Record<string, unknown>): void
   createId?: () => string
+  voiceEndAfterFarewellMs?: number
+  voiceEndMaxWaitMs?: number
 }
 
 interface ActiveLiveCall {
@@ -75,6 +80,8 @@ interface ActiveLiveCall {
   session: LiveChatProviderSession
   unsubscribe: () => void
   stopping: boolean
+  endingByVoice: boolean
+  endTimer: ReturnType<typeof setTimeout> | null
   state: LiveChatState
   voice?: string
   transcripts: LiveChatSessionMessage[]
@@ -116,6 +123,7 @@ function buildLiveChatSystemPrompt(
     'Help the user clarify requirements, brainstorm approaches, and coordinate work with the active coding agent.',
     'Keep spoken responses concise and natural for voice; summarize instead of reading long code blocks or raw diffs aloud.',
     'When the user asks to perform concrete coding or workspace actions, hand off a clear actionable prompt to the coding agent.',
+    'Do not hand off casual small talk or call-ending remarks (such as dismissing the assistant, saying goodbye, or asking to hang up/end the voice chat) to the coding agent; reply with a brief farewell only.',
     'Never auto-approve permissions or destructive operations by voice; always remind the user to review and approve them on screen.',
   ]
   if (continuingSwitch) {
@@ -561,6 +569,8 @@ export class LiveChatManager {
       session,
       unsubscribe: () => {},
       stopping: false,
+      endingByVoice: false,
+      endTimer: null,
       state: 'listening',
       voice,
       transcripts: carriedTranscripts.slice(-MAX_ROLLING_TRANSCRIPTS),
@@ -603,6 +613,10 @@ export class LiveChatManager {
     const active = this.active
     if (!active || active.stopping) return
     active.stopping = true
+    if (active.endTimer !== null) {
+      clearTimeout(active.endTimer)
+      active.endTimer = null
+    }
     this.active = null
     active.unsubscribe()
     await active.session.stop().catch((error: unknown) => {
@@ -663,8 +677,21 @@ export class LiveChatManager {
           text: event.text,
           final: true,
         })
-        if (event.role === 'assistant' && active.state === 'speaking') {
-          this.setCallState(active, 'listening')
+        if (event.role === 'user' && isLiveChatEndIntent(event.text)) {
+          this.scheduleVoiceEnd(
+            active,
+            this.deps.voiceEndMaxWaitMs ?? DEFAULT_VOICE_END_MAX_WAIT_MS,
+          )
+        } else if (event.role === 'assistant') {
+          if (active.state === 'speaking') {
+            this.setCallState(active, 'listening')
+          }
+          if (active.endingByVoice) {
+            this.scheduleVoiceEnd(
+              active,
+              this.deps.voiceEndAfterFarewellMs ?? DEFAULT_VOICE_END_AFTER_FAREWELL_MS,
+            )
+          }
         }
         return
       }
@@ -696,6 +723,27 @@ export class LiveChatManager {
     }
   }
 
+  private scheduleVoiceEnd(active: ActiveLiveCall, delayMs: number): void {
+    if (this.active !== active || active.stopping) return
+    if (!active.endingByVoice) {
+      active.endingByVoice = true
+      this.deps.log('info', 'Voice end intent detected; closing live chat after farewell', {
+        sessionId: active.sessionId,
+        liveId: active.liveId,
+      })
+    }
+    if (active.endTimer !== null) {
+      clearTimeout(active.endTimer)
+      active.endTimer = null
+    }
+    const wait = Math.max(0, delayMs)
+    active.endTimer = setTimeout(() => {
+      active.endTimer = null
+      if (this.active !== active || active.stopping) return
+      void this.stopActive('voice_ended')
+    }, wait)
+  }
+
   private async handleHandoffRequest(
     active: ActiveLiveCall,
     handoffId: string,
@@ -703,6 +751,13 @@ export class LiveChatManager {
   ): Promise<void> {
     const trimmed = prompt.trim()
     if (!trimmed) return
+    if (active.endingByVoice || isLiveChatEndIntent(trimmed)) {
+      this.scheduleVoiceEnd(
+        active,
+        this.deps.voiceEndAfterFarewellMs ?? DEFAULT_VOICE_END_AFTER_FAREWELL_MS,
+      )
+      return
+    }
     let result: { dispatched: boolean; error?: string }
     try {
       result = await this.deps.dispatchToSession(active.sessionId, trimmed)

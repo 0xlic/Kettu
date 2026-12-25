@@ -480,4 +480,59 @@ describe('LiveChatManager', () => {
     expect(stopped).toBe(true)
     expect(manager.isActiveFor('sess-1')).toBe(false)
   })
+
+  it('auto-closes live chat and suppresses agent handoff on spoken dismissal intent', async () => {
+    const { provider, sessions } = createFakeProvider([makeAccount('codex', 'Codex Main')])
+    const registry = new LiveChatProviderRegistry()
+    registry.register(provider)
+    const pool = new LiveChatAccountPool(registry)
+    const events: LiveChatHostEvent[] = []
+    const dispatched: string[] = []
+    const manager = new LiveChatManager(registry, pool, {
+      getSettings: () => ({
+        liveChat: true,
+        liveChatDisabledAgents: [],
+        liveChatVoice: '',
+        agentOrder: ['codex'],
+      }),
+      getSessionContext: () => ({
+        sessionId: 'sess-1',
+        title: 'Demo',
+        cwd: '/repo',
+        agentId: 'antigravity',
+        agentName: 'Antigravity',
+        recentMessages: [],
+      }),
+      dispatchToSession: async (_sid, prompt) => {
+        dispatched.push(prompt)
+        return { dispatched: true }
+      },
+      emit: (event) => events.push(event),
+      log: () => {},
+      voiceEndAfterFarewellMs: 20,
+      voiceEndMaxWaitMs: 200,
+    })
+
+    await manager.start({ sessionId: 'sess-1', offerSdp: 'v=0\r\noffer\r\n' })
+    sessions[0]!.emit({ type: 'transcript_done', role: 'user', text: '那你可以退下了' })
+    sessions[0]!.emit({
+      type: 'handoff_request',
+      handoffId: 'ho-dismiss',
+      prompt: '那你可以退下了',
+    })
+    sessions[0]!.emit({ type: 'transcript_done', role: 'assistant', text: '好的，再见。' })
+
+    await new Promise((resolve) => setTimeout(resolve, 60))
+
+    expect(dispatched).toEqual([])
+    expect(sessions[0]?.stopped).toBe(true)
+    expect(manager.isActiveFor('sess-1')).toBe(false)
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'liveChat.closed',
+        sessionId: 'sess-1',
+        reason: 'voice_ended',
+      }),
+    )
+  })
 })

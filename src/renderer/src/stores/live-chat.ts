@@ -1,13 +1,14 @@
 // Zustand store coordinating Global Live Realtime Conversation sessions and WebRTC audio.
 
 import { create } from 'zustand'
-import type {
-  LiveChatHostEvent,
-  LiveChatPoolStatus,
-  LiveChatProviderId,
-  LiveChatState,
-  LiveChatSwitchNotice,
-  LiveChatTranscriptEntry,
+import {
+  LIVE_CHAT_NORMAL_CLOSE_REASONS,
+  type LiveChatHostEvent,
+  type LiveChatPoolStatus,
+  type LiveChatProviderId,
+  type LiveChatState,
+  type LiveChatSwitchNotice,
+  type LiveChatTranscriptEntry,
 } from '@shared/live-chat'
 import type { AgentId } from '@shared/thread'
 import {
@@ -561,7 +562,7 @@ export const useLiveChatStore = create<LiveChatStoreState>((set, get) => ({
 
       case 'liveChat.closed':
         void disposeActiveTransport()
-        if (event.reason) {
+        if (event.reason && !LIVE_CHAT_NORMAL_CLOSE_REASONS.has(event.reason)) {
           set({
             liveId: null,
             state: 'error',

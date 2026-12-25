@@ -5,6 +5,7 @@ import {
   checkLiveChatVoice,
   isLiveChatAgentEnabled,
   isLiveChatCommand,
+  isLiveChatEndIntent,
   isLiveChatSupportedHarness,
   isLiveChatVoice,
   LIVE_CHAT_METHODS,
@@ -127,5 +128,40 @@ describe('liveChat host contract wiring & settings catalog', () => {
     expect(entry.patch?.(false, DEFAULT_SETTINGS, null)).toEqual({ general: { liveChat: false } })
     expect(enSettings.general.liveChat.name.length).toBeGreaterThan(0)
     expect(zhSettings.general.liveChat.name.length).toBeGreaterThan(0)
+  })
+})
+
+describe('isLiveChatEndIntent', () => {
+  it('detects concise Chinese and English dismissal/hang-up phrases', () => {
+    for (const phrase of [
+      '退下',
+      '那你可以退下了',
+      '好了，你可以退下了。',
+      '行了，先挂了吧',
+      '挂断',
+      '结束实时对话',
+      '关闭当前语音对话吧',
+      '拜拜',
+      '先这样吧',
+      'bye',
+      'okay, hang up',
+      'end the voice chat',
+      'you can go now.',
+    ]) {
+      expect(isLiveChatEndIntent(phrase)).toBe(true)
+    }
+  })
+
+  it('does not trigger on longer discussions or coding instructions mentioning dismissal', () => {
+    for (const phrase of [
+      '',
+      '如果识别到我让你退下的话，你可以把现在的那个会话给关掉',
+      '帮我把关闭对话的按钮改一下',
+      '等会儿再挂断，先帮我看看代码',
+      '顺便退下之前帮我提交一下代码',
+      'Please add a button to end the call when users say bye',
+    ]) {
+      expect(isLiveChatEndIntent(phrase)).toBe(false)
+    }
   })
 })

@@ -197,6 +197,47 @@ export function isLiveChatCommand(text: string): boolean {
   return parseLiveChatCommand(text) !== null
 }
 
+const MAX_END_INTENT_CHARS = 28
+const EDGE_PUNCTUATION_RE = /^[\s，。！？、,.!?~～…]+|[\s，。！？、,.!?~～…]+$/g
+const LEADING_FILLER_RE =
+  /^(?:好了|行了|行|好的|好吧|嗯|呃|额|那就|那|可以了|没问题了|没事了|算了|okay|ok|all right|alright|well|so)[\s，。！？、,.!?~～…]*/i
+
+const LIVE_CHAT_END_PATTERNS: readonly RegExp[] = [
+  /^(?:你可以|你能|你就|请你|请|你)?(?:先)?退下(?:吧|了|了吧)?$/,
+  /^(?:先)?(?:挂了|挂了吧|挂断(?:吧|通话|语音|对话)?)$/,
+  /^(?:可以|请|帮我|把)?(?:结束|关闭|退出|停掉|停止)(?:这个|当前|这次|一下)?(?:实时对话|语音对话|语音聊天|语音|对话|聊天|通话|chat)(?:吧|了|了吧)?$/i,
+  /^(?:先这样|就这样|不聊了|拜拜|再见)(?:吧|了|了吧)?$/,
+  /^(?:bye|goodbye|good bye|hang up|you can go(?: now)?|dismissed|(?:end|stop|close)(?: the)?(?: live| voice)? (?:call|chat))$/i,
+]
+
+/**
+ * Recognizes concise spoken call-ending remarks (e.g. "you can go", "hang up", or Chinese
+ * equivalents like dismissing/ending the voice session) while avoiding false positives on longer
+ * task discussions that merely mention closing or dismissing something.
+ */
+export function isLiveChatEndIntent(text: string): boolean {
+  let normalized = text.replace(EDGE_PUNCTUATION_RE, '')
+  if (!normalized) return false
+  for (let i = 0; i < 4; i += 1) {
+    const stripped = normalized.replace(LEADING_FILLER_RE, '').replace(EDGE_PUNCTUATION_RE, '')
+    if (stripped === normalized) break
+    normalized = stripped
+    if (!normalized) return false
+  }
+  if (normalized.length > MAX_END_INTENT_CHARS) return false
+  return LIVE_CHAT_END_PATTERNS.some((pattern) => pattern.test(normalized))
+}
+
+/** Close reasons that represent an intentional or normal end of a live chat call. */
+export const LIVE_CHAT_NORMAL_CLOSE_REASONS: ReadonlySet<string> = new Set([
+  'user_stopped',
+  'voice_ended',
+  'session_removed',
+  'replaced',
+  'account_switch',
+  'host_shutdown',
+])
+
 /** Whether `harness` can participate in the live chat account pool (extensible to future harnesses). */
 export function isLiveChatSupportedHarness(harness: HarnessId): boolean {
   return harness === 'codex'
